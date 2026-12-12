@@ -1,6 +1,6 @@
 // Telegram bot client primitive. Standalone — node:fetch only, no Express,
-// no Agent SDK, no DB. Designed to lift cleanly into Clawless Computer's stack if/when
-// they want a personal-tier single-channel adapter.
+// no Agent SDK, no DB. Designed to be reusable in another host as a
+// personal-tier single-channel adapter.
 //
 // Shape:
 //   - getMe / getUpdates / sendMessage / sendChatAction wrap Telegram's
@@ -11,8 +11,6 @@
 //     in-flight onMessage promises drain via Promise.allSettled.
 //   - Error classification distinguishes auth / rate-limit / transient,
 //     so the host can surface the right status in the Settings UI.
-//
-// See .notes/c05-telegram-bridge-design.md for the full design rationale.
 
 const TELEGRAM_API = "https://api.telegram.org";
 

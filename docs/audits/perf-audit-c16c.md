@@ -68,7 +68,7 @@ SELECT COALESCE(SUM(cost_usd), 0) AS total FROM cost_ledger
 
 At realistic personal scale (a few hundred rows per month per agent, per the C16c numbers in `architecture.md`) this is sub-microsecond — every row in the partition fits in a single page. The 5.5 ms only shows up if you somehow rack up 10k+ rows for one agent in one month.
 
-**Recommendation:** No action today. Document the watch threshold: if `/api/costguard/status` ever measurably slows or `cost_ledger` row count exceeds ~10k for a single agent in a single month, drop in the partial index — it's cheap, it's idempotent, it does not require a code change. Belongs in the Clawless lift conversation more than here.
+**Recommendation:** No action today. Document the watch threshold: if `/api/costguard/status` ever measurably slows or `cost_ledger` row count exceeds ~10k for a single agent in a single month, drop in the partial index — it's cheap, it's idempotent, it does not require a code change. Belongs in a multi-tenant reuse discussion more than here.
 
 ---
 
@@ -131,9 +131,9 @@ One nuance worth noting (not a bug): on a stream that's aborted before any `syst
 - typical (caps set, ledger small): **~25 µs** (resolver + 1.9 µs rate + ~1 µs month at <100 rows)
 - pathological (caps set, 10k+ rows in month for agent): up to **~6 ms** worst case
 
-For a single-user, single-process Express server on `:3333`, blocking the event loop for 25 µs per request is invisible. It would matter if ClawdDesk ever became multi-tenant or fronted concurrent SDK calls (Clawless territory). It does not matter today.
+For a single-user, single-process Express server on `:3333`, blocking the event loop for 25 µs per request is invisible. It would matter if ClawdDesk ever became multi-tenant or fronted concurrent SDK calls (a different deployment model). It does not matter today.
 
-**Recommendation:** Accept. If/when the Clawless lift happens and concurrency matters, the path can move to a worker thread or async sqlite binding — but that's an architectural change, not a CostGuard fix.
+**Recommendation:** Accept. If/when a multi-tenant reuse happens and concurrency matters, the path can move to a worker thread or async sqlite binding — but that's an architectural change, not a CostGuard fix.
 
 ---
 
@@ -162,7 +162,7 @@ If P1 (cached stmt) were applied: total `check()` overhead drops to ~7 µs p50 /
 - **Settings statement caching** — the LOW above. Becomes meaningful only if many concurrent requests share the event loop; trivially fixable.
 - **Partial covering index on `cost_ledger`** — `(agent_id, occurred_at, cost_usd) WHERE is_oauth=0` would 9× the month-cost query at 30k rows. No-op at <1k rows. Add only if the ledger grows.
 - **Ledger pruning** — only relevant if disk pressure ever shows up. At 80 B/row and personal scale, you have years of headroom.
-- **Async/worker-thread ledger writes** — moot for single-user. For the Clawless multi-tenant lift, consider batching ledger inserts in a write-behind queue so the request path doesn't pay the WAL fsync cost on durable mode.
+- **Async/worker-thread ledger writes** — moot for single-user. For a multi-tenant reuse, consider batching ledger inserts in a write-behind queue so the request path doesn't pay the WAL fsync cost on durable mode.
 - **`is_oauth` cardinality** — half-and-half today. If you ever flip everyone to OAuth, the cost-cap query effectively scans an empty result set, and the partial index above becomes free disk space. Re-evaluate if the OAuth-only assumption ever holds.
 - **`/api/costguard/status` polling from the UI** — currently the only consumer issues a 5-cap-resolve + 2-query path. If a future UI polls this once per second for every agent in the sidebar, it's still <1 ms of work. Keep an eye on it if a status widget gets added.
 

@@ -194,7 +194,7 @@ EXPLAIN QUERY PLAN: `SCAN pending_approvals USING INDEX idx_approvals_pending`. 
 
 The only real cost is disk space. At ~80 B/row including index entries, even a year of heavy use (10k approvals/year) is < 1 MB. Different from the C16c CostGuard ledger, which has the same characteristic and was also accepted.
 
-**Recommendation.** Defer. Add a `prune(olderThan: number)` method only if the table ever crosses ~10k rows or if Clawless lifts this primitive into a multi-tenant context where storage matters.
+**Recommendation.** Defer. Add a `prune(olderThan: number)` method only if the table ever crosses ~10k rows or if this primitive is reused in a multi-tenant context where storage matters.
 
 ---
 
@@ -232,7 +232,7 @@ At 50 tasks + 5 pending approvals: estimated 2-5 ms render time. At 500 tasks: w
 - **P6 pruning policy** — Add when row count crosses ~10k or if pinning durability matters.
 - **`renderApprovalPanel` payload pretty-print** — Currently re-stringifies `JSON.stringify(approval.toolInput, null, 2)` every poll. Cache the rendered string keyed by `approval.id` if a future flame graph shows it.
 - **5 s poll → SSE** — The polling-while-modal-open shape is fine for personal scale but the natural Phase 2 is to subscribe to an `/api/approvals/stream` SSE channel that pushes new pending rows + decision events. Removes the poll, removes the Promise.all, makes the UI feel instant. Out of scope for C16d.
-- **Awaiter Map memory at scale** — Each `{resolve, reject}` pair costs ~300 B in V8 heap. 10k entries = ~3 MB. The Map is bounded by **concurrent in-flight approvals**, which is at most `(in-flight query() calls) × (dangerous tools per call awaiting)`. Personal scale: 1-2 entries ever. Hits problem territory only at 10k+ concurrent entries, i.e. a Clawless-scale multi-tenant lift. Worth a doc note in the lift PR.
+- **Awaiter Map memory at scale** — Each `{resolve, reject}` pair costs ~300 B in V8 heap. 10k entries = ~3 MB. The Map is bounded by **concurrent in-flight approvals**, which is at most `(in-flight query() calls) × (dangerous tools per call awaiting)`. Personal scale: 1-2 entries ever. Hits problem territory only at 10k+ concurrent entries, i.e. a multi-tenant reuse.
 - **Hook timeout = 1 hour** — Each in-flight approval holds an open Promise + Map entry + an open SDK call. When the SDK times out, the hook callback's Promise stays unresolved unless something resolves/rejects it. Verified the SDK aborts via `signal` → the `signal.addEventListener("abort", onAbort, { once: true })` path calls `approvals.expire()` which resolves the Promise and deletes the Map entry. Confirmed no leak path. The single residual edge case: the SDK times out without firing abort. The Map entry would leak in that scenario, but reading the SDK timeout semantics, abort is fired on timeout — the listener path catches it. No action.
 - **Bytecount cap throw → deny** — Reviewer R11's fix: when `tool_input` exceeds 64 KB, `approvals.create()` throws, the hook callback catches it and returns `permissionDecision: "deny"`. This is the correct fail-closed behavior. From a perf perspective: the throw allocation + catch + JSON.stringify cost is bounded by the 64 KB cap, so worst-case ~50-100 µs. Not on a hot path (only fires on pathological tool inputs). Accept.
 

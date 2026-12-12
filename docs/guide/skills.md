@@ -40,7 +40,7 @@ This is a *review aid, not a sandbox*. A skill is only text until an agent acts 
 
 There is deliberately **no VirusTotal or cloud scan**: antivirus engines match malware binaries, not harmful instructions (so they'd add no signal on a text file), and uploading your skill to a third party would break the privacy promise that nothing leaves your machine without consent.
 
-> **Why not just install from ClawHub (or a big public catalog)?** ClawdDesk is built on the Claude Agent SDK, whose tool vocabulary is `Read` / `Write` / `Bash` / `WebFetch` / MCP tools. Catalogs written for other engines reference tools that don't exist here (`fs_write_file`, `cmd_bash`, `browser_open`), so their skills would load but tell the agent to call tools it doesn't have. The honest path is to author SDK-native skills, which is exactly what Skills Studio does.
+> **Why not just install from an external skill registry (or a big public catalog)?** ClawdDesk is built on the Claude Agent SDK, whose tool vocabulary is `Read` / `Write` / `Bash` / `WebFetch` / MCP tools. Catalogs written for other engines reference tools that don't exist here (`fs_write_file`, `cmd_bash`, `browser_open`), so their skills would load but tell the agent to call tools it doesn't have. The honest path is to author SDK-native skills, which is exactly what Skills Studio does.
 
 ## Emergent skills: save a procedure the agent just did
 

@@ -8,13 +8,13 @@
 
 The scheduler primitive lands clean for personal scale. The tick query is fully served by the `idx_schedules_due` partial index — `EXPLAIN QUERY PLAN` reports a single `SEARCH ... USING INDEX idx_schedules_due (next_fire_at<?)` with the `ORDER BY next_fire_at ASC` satisfied by the index ordering, no TEMP B-TREE. Steady-state tick cost at 50 enabled schedules with 0 due: **~0.23 µs of in-process work, fired every 30 s** — well under any latency you would notice. Concurrent fire fan-out is safe (better-sqlite3 transactions are synchronous and serialize within the single Node process). The big-picture verdict is "ship as-is."
 
-The one observation worth recording — every method on `Scheduler` re-prepares its SQL via inline `this.db.prepare(...)` rather than caching like `costGuard.ts` does. Measured cost is **~6 µs of statement-construction overhead per call**, paid 1×/tick + 2-3×/CRUD route. Negligible at personal scale; flagged for the Clawless lift, where the same code path will run under multi-process write contention with much larger schedule tables. Two LOW finds beyond that: `scheduler.list()` does a full SCAN + TEMP B-TREE because the partial index can't serve unfiltered reads (boundary at ~1k schedules), and the prompt's hypothesis that the tick calls `taskQueue.reapExpired()` was incorrect — `reapExpired` is still dormant. No HIGH or MED findings, no inline fixes applied.
+The one observation worth recording — every method on `Scheduler` re-prepares its SQL via inline `this.db.prepare(...)` rather than caching like `costGuard.ts` does. Measured cost is **~6 µs of statement-construction overhead per call**, paid 1×/tick + 2-3×/CRUD route. Negligible at personal scale; flagged for a multi-tenant reuse, where the same code path will run under multi-process write contention with much larger schedule tables. Two LOW finds beyond that: `scheduler.list()` does a full SCAN + TEMP B-TREE because the partial index can't serve unfiltered reads (boundary at ~1k schedules), and the prompt's hypothesis that the tick calls `taskQueue.reapExpired()` was incorrect — `reapExpired` is still dormant. No HIGH or MED findings, no inline fixes applied.
 
 ## Findings
 
 | # | Severity | Area | Summary | Recommendation |
 |---|---|---|---|---|
-| P1 | LOW | `src/scheduler.ts` (15 inline `db.prepare(...)` sites) | Every CRUD/tick call pays ~6 µs of statement-construction overhead vs ~1 µs with cached statements; total ~7 µs/tick + ~25 µs/fire | Cache prepared statements at construction time (mirror `costGuard.ts` pattern); ~30-line refactor; defer until Clawless lift |
+| P1 | LOW | `src/scheduler.ts` (15 inline `db.prepare(...)` sites) | Every CRUD/tick call pays ~6 µs of statement-construction overhead vs ~1 µs with cached statements; total ~7 µs/tick + ~25 µs/fire | Cache prepared statements at construction time (mirror `costGuard.ts` pattern); ~30-line refactor; defer until the module is reused at larger scale |
 | P2 | LOW | `Scheduler.list()` — `src/scheduler.ts:279-284` | Full SCAN + TEMP B-TREE FOR ORDER BY because the partial index excludes disabled rows; ~46 µs at N=50, ~3.8 ms at N=5000 | Accept; acceptable up to ~1k schedules, then add a non-partial covering index on `(next_fire_at)` if needed |
 | P3 | LOW | Prompt premise: tick calls `taskQueue.reapExpired()` | `reapExpired()` is **not** wired into the tick. It remains dormant (same state flagged in C16b P4) | Accept; or wire into tick at e.g. every-5th-tick cadence (~150 s) — see "Watch list" |
 | P4 | LOW | `executeFire` — inline-prepares inside the txn | Two inline `db.prepare(...)` UPDATE sites inside a `db.transaction(...)` — same overhead pattern as P1, but inside a write txn | Roll into P1 fix; no separate action |
@@ -49,9 +49,9 @@ Microbench measured on this project's better-sqlite3 build (`:memory:` DB, 50 sc
 - **CRUD routes:** `pause()` calls `get()` + UPDATE + `get()` = 3 prepares = ~20 µs added per request. `update()` similar. `list()` = 1 prepare = ~7 µs added. All dwarfed by the HTTP round-trip.
 - **Per fire (executeFire):** Worst case 4 prepares (transaction body + recordOutcome) = ~25 µs. Dwarfed by the SDK call (1-10 s).
 
-**Cost on Clawless lift:** More relevant. If the lift uses a connection-per-request pattern with thousands of schedules, the 6 µs/call statement construction starts mattering, and the inline pattern fragments the per-connection cache. Still LOW — but the easy win that `costGuard.ts` already takes is the right shape to copy.
+**Cost if reused at larger scale:** More relevant. If a reuse uses a connection-per-request pattern with thousands of schedules, the 6 µs/call statement construction starts mattering, and the inline pattern fragments the per-connection cache. Still LOW — but the easy win that `costGuard.ts` already takes is the right shape to copy.
 
-**Recommendation:** No action today. ~30-line refactor: introduce private fields `private readonly stmts: { get: Statement; list: Statement; tickDue: Statement; insertNew: Statement; update*: Statement; ...}` initialized in the constructor, then replace each call site with the cached statement. The dynamic `update()` method (which builds variable SQL based on which fields are present) is the one path that legitimately needs runtime prepare — leave it as inline. Save for the Clawless lift PR or a dedicated cleanup commit; not blocking C16a ship.
+**Recommendation:** No action today. ~30-line refactor: introduce private fields `private readonly stmts: { get: Statement; list: Statement; tickDue: Statement; insertNew: Statement; update*: Statement; ...}` initialized in the constructor, then replace each call site with the cached statement. The dynamic `update()` method (which builds variable SQL based on which fields are present) is the one path that legitimately needs runtime prepare — leave it as inline. Save for a reuse in a larger host or a dedicated cleanup commit; not blocking C16a ship.
 
 ---
 
@@ -94,9 +94,9 @@ The `WHERE enabled = 1` clause makes this a **partial index** — it does not co
 
 **Cost on ClawdDesk:** Personal scale tops out at maybe 20-50 schedules realistically. At 50 the route returns in well under a millisecond. Not a problem.
 
-**Cost boundary:** Crossing ~1,000 schedules is where this query stops being cheap (~800 µs and growing linearly). The boundary where it becomes user-visible (>10 ms) is around 12,000 rows. Personal scale will never reach this; the Clawless lift might if their B54 schedule fan-out is per-customer.
+**Cost boundary:** Crossing ~1,000 schedules is where this query stops being cheap (~800 µs and growing linearly). The boundary where it becomes user-visible (>10 ms) is around 12,000 rows. Personal scale will never reach this; a multi-tenant reuse might if schedule fan-out is per-customer.
 
-**Recommendation:** No action today. If/when the Clawless lift exercises this with thousands of schedules, two options:
+**Recommendation:** No action today. If/when a multi-tenant reuse exercises this with thousands of schedules, two options:
 
 1. **Add a second non-partial index** on `(next_fire_at)` (no `WHERE` clause). Costs ~32 B/row in storage; serves `list()` directly with no TEMP B-TREE.
 2. **Pre-sort in JS** with a covering wide index — but that's a worse plan because it still requires reading all rows.
@@ -180,7 +180,7 @@ Free win, sets up the cleaner pattern for the live-rerender path.
 
 **Observation:** If 5 schedules are due at the same tick, `executeFire` runs the synchronous prefix (the `db.transaction` for enqueue + next_fire_at advance) **before** the first await. better-sqlite3 transactions are synchronous and run to completion before returning to the event loop. So even with 5 fires fanning out, their transactions serialize: txn-1 runs fully, then txn-2, etc., all on the same JS turn before any onFire promise gets to await. No race possible inside the single Node process.
 
-**The only multi-process concern** is if Clawless ever runs two server replicas hitting the same SQLite WAL. SQLite WAL is multi-process-safe at the page level, and the `enabled = 1` guard in `pause()`/`recordOutcome` UPDATEs is the right TOCTOU defense. The reviewer comment at scheduler.ts:530-533 already acknowledges this. No action.
+**The only multi-process concern** is if the module is ever reused in a multi-process host with two server replicas hitting the same SQLite WAL. SQLite WAL is multi-process-safe at the page level, and the `enabled = 1` guard in `pause()`/`recordOutcome` UPDATEs is the right TOCTOU defense. The reviewer comment at scheduler.ts:530-533 already acknowledges this. No action.
 
 **Recommendation:** Accept.
 
@@ -205,7 +205,7 @@ const fresh = scheduler.get(req.params.id);
 
 ## Watch list (deferred / not actionable now)
 
-- **Cached prepared statements (P1).** ~30-line refactor in `src/scheduler.ts`. Trivial to apply when there's a reason; matches `costGuard.ts` shape; meaningful for the Clawless lift if multi-process or large-N scenarios materialize. Personal scale: do not bother.
+- **Cached prepared statements (P1).** ~30-line refactor in `src/scheduler.ts`. Trivial to apply when there's a reason; matches `costGuard.ts` shape; meaningful for a multi-tenant reuse if multi-process or large-N scenarios materialize. Personal scale: do not bother.
 - **Non-partial covering index for `list()` (P2).** Add only past ~1k schedules. Cheap and reversible.
 - **`reapExpired()` wired into tick (P3).** Real correctness reason if executeFire could crash mid-await without bubbling — currently the Promise.catch at scheduler.ts:385-393 catches throws, so the only "lost lease" case is a host-side terminal-update throw. C16b P4's recommendation stands: one line in tick.
 - **`agentsById` Map in `renderSchedules()` (P6).** Three lines, free, sets up the right pattern for any future live-rerender.
@@ -262,9 +262,9 @@ The on-disk WAL backend is typically 5-10× slower per write than `:memory:` for
 
 - HIGH: 0
 - MED: 0
-- LOW: 8 (one watch-list item worth a 30-line refactor on the Clawless lift, the rest accept)
+- LOW: 8 (one watch-list item worth a 30-line refactor on a multi-tenant reuse, the rest accept)
 - Inline fixes applied: **none** (no finding rose to P1-MED)
 
-C16a ships clean. The partial index pulls its weight on the only path that matters (the tick), the schema is right-shaped, and the host-side wiring (`fireScheduledTask` + `enqueueScheduledTask`) is appropriately bounded. The one cleanup that's worth doing eventually — caching prepared statements like `costGuard.ts` does — is < 30 LOC and pure-mechanical, but at personal scale it would be deck-chair rearrangement. Park it for the Clawless lift PR.
+C16a ships clean. The partial index pulls its weight on the only path that matters (the tick), the schema is right-shaped, and the host-side wiring (`fireScheduledTask` + `enqueueScheduledTask`) is appropriately bounded. The one cleanup that's worth doing eventually — caching prepared statements like `costGuard.ts` does — is < 30 LOC and pure-mechanical, but at personal scale it would be deck-chair rearrangement. Park it for a multi-tenant reuse.
 
 Read-only audit — no code changed.

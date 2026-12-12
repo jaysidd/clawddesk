@@ -34,7 +34,7 @@ app.get("/api/tasks", (_req, res) => {
 
 **Cost:** Two sorts on the same N rows, plus one `Array.from`-equivalent copy. With `pruneCompletedTasks` capping terminal rows at 50, N is bounded around 50–80 in steady state, so wall-clock is sub-millisecond either way. Still: the SQL sort is wasted work and the JS spread is a wasted allocation. The pattern is also misleading — a future reader of `taskQueue.list()` might assume callers are getting priority-ordered results when in fact the only consumer re-sorts.
 
-**Recommendation:** Either (a) drop the JS re-sort and change the queue's `list()` to ORDER BY `created_at DESC`, or (b) keep the queue's API stable (priority-first is more useful for B54's consumers) and just remove the wasted SQL sort by adding a `list({ orderBy: 'createdAt DESC' })` option. Personally: option (a) is simpler and the queue's priority semantics belong inside `checkout`, not `list`. 5-min change. Defer if you don't want to touch the locked rev. 2 contract — re-sort cost is negligible at N=50.
+**Recommendation:** Either (a) drop the JS re-sort and change the queue's `list()` to ORDER BY `created_at DESC`, or (b) keep the queue's API stable (priority-first is more useful for queue consumers) and just remove the wasted SQL sort by adding a `list({ orderBy: 'createdAt DESC' })` option. Personally: option (a) is simpler and the queue's priority semantics belong inside `checkout`, not `list`. 5-min change. Defer if you don't want to touch the locked rev. 2 contract — re-sort cost is negligible at N=50.
 
 ---
 
@@ -81,9 +81,9 @@ const rows = this.db.prepare(sql).all(...params) as TaskRow[];
 
 **Cost on ClawdDesk:** Zero. The only host caller is `taskQueue.list()` with no arguments, producing exactly one SQL string. Cache entry count: 1.
 
-**Cost on Clawless lift:** Potentially relevant. B54's per-agent serialization need (`is there an in-flight task for agent X`) will exercise `list({ status: 'checked_out', agentId })` on hot paths. The cache stays compact (one entry per `(status-cardinality, agentId-presence)` pair, with `limit` parameterized by the caller). Not a real problem, but worth knowing.
+**Cost if reused at larger scale:** Potentially relevant. A per-agent serialization need (`is there an in-flight task for agent X`) will exercise `list({ status: 'checked_out', agentId })` on hot paths. The cache stays compact (one entry per `(status-cardinality, agentId-presence)` pair, with `limit` parameterized by the caller). Not a real problem, but worth knowing.
 
-**Recommendation:** No action for ClawdDesk. If Clawless ever dynamically varies `limit`, switch the limit to a bound parameter (`LIMIT ?` + `params.push(limit)`) — better-sqlite3 supports it. Cosmetic optimization at this scale. Maybe leave a comment near the `list()` body noting that callers should keep filter shapes stable for cache friendliness.
+**Recommendation:** No action for ClawdDesk. If a caller ever dynamically varies `limit`, switch the limit to a bound parameter (`LIMIT ?` + `params.push(limit)`) — better-sqlite3 supports it. Cosmetic optimization at this scale. Maybe leave a comment near the `list()` body noting that callers should keep filter shapes stable for cache friendliness.
 
 ---
 
@@ -131,7 +131,7 @@ CREATE INDEX idx_tasks_lease ON tasks(lease_expires_at)
 
 A partial index — same behaviour, ~5x smaller, ignored by writes that don't touch active leases.
 
-**Recommendation:** No action. SQLite partial indexes are well supported (3.8.0+) and `better-sqlite3` ships modern SQLite. But the win is invisible until the table holds thousands of rows, which it never will at personal scale. Park this for the Clawless lift if their B54 traffic warrants it.
+**Recommendation:** No action. SQLite partial indexes are well supported (3.8.0+) and `better-sqlite3` ships modern SQLite. But the win is invisible until the table holds thousands of rows, which it never will at personal scale. Park this for a multi-tenant reuse if traffic warrants it.
 
 ---
 
@@ -141,7 +141,7 @@ A partial index — same behaviour, ~5x smaller, ignored by writes that don't to
 
 **Observation:** `CREATE TABLE IF NOT EXISTS` + four `CREATE INDEX IF NOT EXISTS` are fast-path no-ops when the objects already exist. Measured against the on-disk WAL `data/lab.db`: ~0.3 ms total for the five DDL statements (sub-ms even on a cold cache because the schema is already resident). On a fresh database the cost is the schema-write itself plus index creation against zero rows — bounded by IO, single-digit milliseconds.
 
-**Recommendation:** No action. This is the right shape (idempotent, host-agnostic per the locked rev. 2 contract). Alternative — gating on a version-check — would save the ~0.3 ms but adds the `_migrations` table that Clawless explicitly asked us not to bundle. Not worth the trade.
+**Recommendation:** No action. This is the right shape (idempotent, host-agnostic per the stable contract). Alternative — gating on a version-check — would save the ~0.3 ms but adds a `_migrations` table the module deliberately does not bundle. Not worth the trade.
 
 ---
 
@@ -159,7 +159,7 @@ A partial index — same behaviour, ~5x smaller, ignored by writes that don't to
 
 **Cost:** This is per-task work, not per-token or per-message. At 20 tasks/day with ~1 KB result blobs, total annual JSON allocations are negligible (~7 MB of throwaway strings). The 64 KB metadata soft-cap (enforced in `serializeMetadata`) prevents pathological blobs.
 
-**One small thing worth noting:** `rowToTask` calls `safeParse` which returns `null` on parse failure but the queue stores the raw text. If a future caller stuffs invalid JSON into `metadata_json` directly via raw SQL (e.g. a Clawless migration), `list()` will silently return `null` for those rows' `metadata`. Defensible — `safeParse` is the right choice for a system-of-record table — but worth a unit test that asserts the silent-null behaviour is intentional.
+**One small thing worth noting:** `rowToTask` calls `safeParse` which returns `null` on parse failure but the queue stores the raw text. If a future caller stuffs invalid JSON into `metadata_json` directly via raw SQL (e.g. an external migration), `list()` will silently return `null` for those rows' `metadata`. Defensible — `safeParse` is the right choice for a system-of-record table — but worth a unit test that asserts the silent-null behaviour is intentional.
 
 **Recommendation:** No action. The allocation profile is bounded and the safe-parse default is correct.
 
@@ -190,6 +190,6 @@ The implementation is clean. The two MEDs are housekeeping — both are bounded 
 1. Drops the redundant `[...all].sort(...)` in `GET /api/tasks` (P1).
 2. Gates `pruneCompletedTasks` on a count check, or moves it to a setInterval (P2).
 
-Everything else can wait for whichever feature actually exercises it (C16a for P4, the Clawless lift for P3 + P5, never for P6).
+Everything else can wait for whichever feature actually exercises it (C16a for P4, a multi-tenant reuse for P3 + P5, never for P6).
 
 Read-only audit — no code changed.
