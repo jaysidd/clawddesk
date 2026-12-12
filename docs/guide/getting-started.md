@@ -15,7 +15,7 @@ This page gets you from a fresh clone to your first agent reply.
 **1. Clone and install.**
 
 ```bash
-git clone https://github.com/RBJGlobal/clawddesk.git
+git clone https://github.com/jaysidd/clawddesk.git
 cd clawddesk
 npm install
 ```
