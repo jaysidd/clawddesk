@@ -4,7 +4,7 @@
 
 ## What this is
 
-ClawdDesk can listen and talk back. If you have the optional local [WhisprDesk](https://whisprdesk.com/) app running, you can dictate into the composer instead of typing, have anything you dictate elsewhere on your Mac flow straight in, and have agent replies read aloud. Audio stays on your machine: WhisprDesk runs locally, and the only thing ClawdDesk holds is a gateway token kept server-side.
+ClawdDesk can listen and talk back. If you have the optional local WhisprDesk app running, you can dictate into the composer instead of typing, have anything you dictate elsewhere on your Mac flow straight in, and have agent replies read aloud. Audio stays on your machine: WhisprDesk runs locally, and the only thing ClawdDesk holds is a gateway token kept server-side.
 
 WhisprDesk is a local-first macOS dictation app built on the open-source Whisper engine. It is optional. Without it, the voice features stay dormant and everything else works as normal.
 

@@ -4,14 +4,14 @@ ClawdDesk is a personal, local-only app: it binds to `127.0.0.1` by default and 
 
 ## Reporting a vulnerability
 
-Please report security issues privately by email to **info@clawddesk.ai** rather than in a public issue or pull request. Include:
+Please report security issues privately through GitHub's private vulnerability reporting (the **Report a vulnerability** button on the repository's [Security tab](https://github.com/jaysidd/clawddesk/security)) rather than in a public issue or pull request. Include:
 
 - what you found and where (file, route or UI surface),
 - how to reproduce it,
 - what an attacker could do with it,
 - the commit or version you tested.
 
-We will reply from that mailbox. Please give us a reasonable window to fix the problem before you publish anything about it.
+We will reply in the private report. Please give us a reasonable window to fix the problem before you publish anything about it.
 
 ## What is in scope
 

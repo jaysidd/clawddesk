@@ -1,7 +1,7 @@
-# ClawdDesk — Architecture Flow Spec (for the website React Flow diagram)
+# ClawdDesk — Architecture Flow Spec (for a React Flow diagram)
 
-A ready-to-build node/edge spec for the interactive diagram on clawddesk.ai,
-modeled on the tradingagentslab.ai/flow pattern. Two diagrams: **A** is the
+A ready-to-build node/edge spec for an interactive diagram of ClawdDesk.
+Two diagrams: **A** is the
 centerpiece (the request lifecycle), **B** is the optional fast-follow (every
 feature mapped to its SDK primitive).
 
@@ -88,4 +88,4 @@ top of* the SDK, not `query()` options. Good to show so the diagram is honest:
 
 - **Screenshots:** `docs/screenshots/01-overview.png` … `15-settings-budget.png` (15 hi-res PNGs).
 - **Verify all claims against:** `architecture.md` (topology + data flow) and `README.md` (the feature→primitive table). When this spec and the repo disagree, the repo wins.
-- **Run commands for any "get started" UI:** `git clone https://github.com/RBJGlobal/clawddesk.git && cd clawddesk && npm install && npm run serve` → http://127.0.0.1:3333 (Node 22+, plus the `claude` CLI logged in or `ANTHROPIC_API_KEY`).
+- **Run commands for any "get started" UI:** `git clone https://github.com/jaysidd/clawddesk.git && cd clawddesk && npm install && npm run serve` → http://127.0.0.1:3333 (Node 22+, plus the `claude` CLI logged in or `ANTHROPIC_API_KEY`).

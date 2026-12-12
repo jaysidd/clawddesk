@@ -5,7 +5,7 @@
 [![TypeScript](https://img.shields.io/badge/TypeScript-ESM-3178c6)](https://www.typescriptlang.org/)
 [![Tests](https://img.shields.io/badge/tests-110_passing-6ee7b7)](./tests)
 
-A small, hackable **multi-agent dashboard** built directly on Anthropic's official [Claude Agent SDK](https://code.claude.com/docs/en/agent-sdk/overview). Four built-in specialists plus **unlimited custom agents** you spawn from the sidebar, each with its own system prompt, tool allowlist, and model. A router that delegates to specialists. **Durable SQLite-backed task queue** with atomic checkout and lease-based crash recovery. **Cron-style scheduler** that wakes agents on a schedule. **Per-task approval gates** that pause dangerous tools for sign-off. **Per-agent budget caps** (cost + rate) enforced before every SDK call. **Context pins**, **MCP servers**, and **Skills** configurable per agent. A **Telegram bridge** so you can drive the same agents from your phone. Token-by-token streaming, folder scoping, `@file` / `/command` autocomplete, persistent SQLite memory, conversation history with restore-and-resume, OAuth-aware cost tracking, Markdown / JSON export, a ⌘K command palette, and voice I/O via [WhisprDesk](https://whisprdesk.com/).
+A small, hackable **multi-agent dashboard** built directly on Anthropic's official [Claude Agent SDK](https://code.claude.com/docs/en/agent-sdk/overview). Four built-in specialists plus **unlimited custom agents** you spawn from the sidebar, each with its own system prompt, tool allowlist, and model. A router that delegates to specialists. **Durable SQLite-backed task queue** with atomic checkout and lease-based crash recovery. **Cron-style scheduler** that wakes agents on a schedule. **Per-task approval gates** that pause dangerous tools for sign-off. **Per-agent budget caps** (cost + rate) enforced before every SDK call. **Context pins**, **MCP servers**, and **Skills** configurable per agent. A **Telegram bridge** so you can drive the same agents from your phone. Token-by-token streaming, folder scoping, `@file` / `/command` autocomplete, persistent SQLite memory, conversation history with restore-and-resume, OAuth-aware cost tracking, Markdown / JSON export, a ⌘K command palette, and voice I/O via WhisprDesk.
 
 All in ~18,000 lines of hand-written code across `src/`, `public/`, and `tests/` — because most of the engine work is already inside the SDK.
 
@@ -23,7 +23,7 @@ A YouTuber demonstrated a "command center" agent dashboard built on an open-sour
 
 The answer: when Claude is the target model, the SDK collapses the engine layer to a function call. ClawdDesk exists as a concrete, readable example of how thin that layer can be — and a sandbox to explore what the SDK makes easy that used to be hard.
 
-If you need multi-provider (OpenAI / Ollama / OpenRouter / local), this isn't the right starting point — check out **[Clawless Computer](https://clawless.ai/)**, a polished desktop app I'm building with full multi-provider support (Anthropic, OpenAI, Gemini, Ollama, and more). Same author as this lab. *Coming soon — visit [clawless.ai](https://clawless.ai/) for early-access updates.*
+If you need multi-provider (OpenAI / Ollama / OpenRouter / local), this isn't the right starting point.
 
 ---
 
@@ -311,7 +311,7 @@ Two cap axes, both per-agent (with global defaults):
 - **Cost cap** — monthly USD ceiling. **OAuth providers bypass this** — Max plan is flat-rate, so dollar accounting against a Max session is nonsense. API-key sessions enforce it.
 - **Rate cap** — requests-per-window ceiling. **Always enforced**, regardless of provider, because rate-limit posture matters even when the cost is $0.
 
-The signature was locked across two projects (ClawdDesk + the multi-provider sister app [Clawless Computer](https://clawless.ai/)) so the same `src/costGuard.ts` lifts mechanically into either codebase:
+The signature is provider-neutral, so the same `src/costGuard.ts` lifts mechanically into a multi-provider codebase:
 
 ```ts
 costGuard.check(agentId: string, estimatedTokens?: number): {
@@ -435,7 +435,7 @@ Secrets never round-trip to the browser: the UI shows a masked preview (`••�
 
 ### Voice in / out via WhisprDesk
 
-If you have [**WhisprDesk**](https://whisprdesk.com/) running locally, ClawdDesk integrates with it in three ways out of the box:
+If you have **WhisprDesk** running locally, ClawdDesk integrates with it in three ways out of the box:
 
 ![ClawdDesk overview showing the WhisprDesk status indicator](docs/screenshots/01-overview.png)
 
@@ -447,18 +447,7 @@ If you have [**WhisprDesk**](https://whisprdesk.com/) running locally, ClawdDesk
 
 **Setup.** Open ⚙️ **Settings** → WhisprDesk section → paste the Bearer token from WhisprDesk's *External App Gateway* card → Save. The sidebar footer flips from `WhisprDesk · off` to `· ready` within a second. The 🎤 button enables. No restart needed.
 
-> ### 🎙 Don't have WhisprDesk yet?
->
-> **WhisprDesk** is a local-first macOS dictation app built on the same open-source Whisper engine OpenAI released. Choose a local engine and your voice stays on your Mac, or use a cloud provider with your own key. It gives you a system-wide push-to-talk shortcut that works in any text field across any app.
->
-> - 🔒 **Your engine, your choice** — a local engine keeps your voice on your Mac; a cloud provider runs on your own key. No telemetry, no account.
-> - ⚡ **Real-time** — transcription lands as you speak
-> - 🧩 **Open gateway** — the same External App Gateway ClawdDesk uses, so any app you write can plug in
-> - 💲 **$24.99 once** — no subscription; free updates within the major version
->
-> **→ Grab it at [whisprdesk.com](https://whisprdesk.com/)**
->
-> *Disclosure: WhisprDesk is by the same author as this lab. Full disclosure and worth saying explicitly: the integration in this README works with any future Whisper-exposing HTTP gateway that matches the shape — it's not proprietary lock-in. WhisprDesk is just the cleanest shipped one I know of.*
+WhisprDesk is optional. The integration speaks a generic HTTP gateway shape, so any local Whisper gateway that matches it works the same way.
 
 ---
 
@@ -475,7 +464,7 @@ Each agent has its own `sessionId` captured from the SDK's `system.init` message
 ## Quick start
 
 ```bash
-git clone https://github.com/RBJGlobal/clawddesk.git
+git clone https://github.com/jaysidd/clawddesk.git
 cd clawddesk
 npm install
 
@@ -929,7 +918,7 @@ Core development is **done** — what's left is nice-to-haves. The current imple
 ## What this is not
 
 - **Not a product.** No service, no accounts, no billing, no hosted version.
-- **Not multi-provider.** Claude only. For OpenAI / Ollama / OpenRouter / local models, the natural next step is **[Clawless Computer](https://clawless.ai/)** — a commercial desktop app from the same author with full multi-provider support. Coming soon.
+- **Not multi-provider.** Claude only. For OpenAI / Ollama / OpenRouter / local models, use a multi-provider agent framework instead.
 - **Not for anyone else's Max plan.** If you want to build a Max-plan-powered app for other people, you can't — see [Authentication](#authentication).
 
 ---
@@ -938,7 +927,7 @@ Core development is **done** — what's left is nice-to-haves. The current imple
 
 Issues and PRs welcome if you're using this as a learning reference and want to contribute improvements.
 
-Questions that don't fit an issue: **info@clawddesk.ai**. Security reports go to the same address, privately, as described in [SECURITY.md](SECURITY.md).
+Questions go in a [GitHub issue](https://github.com/jaysidd/clawddesk/issues). Security reports go through GitHub's private vulnerability reporting, as described in [SECURITY.md](SECURITY.md).
 
 That said: **this project deliberately stays small.** Features that require new runtime dependencies, a framework, or a multi-provider abstraction will likely be declined with a "this belongs in a different project" note. The point is to be readable end-to-end in an afternoon.
 
@@ -949,9 +938,7 @@ The project follows a six-role review convention (Architect → Developer → Re
 ## Acknowledgements
 
 - **Anthropic** for the [Claude Agent SDK](https://code.claude.com/docs/en/agent-sdk/overview) and for making `@anthropic-ai/claude-agent-sdk` open and approachable.
-- **[WhisprDesk](https://whisprdesk.com/)** — the $24.99 one-time Whisper dictation app that ClawdDesk's voice layer integrates with. Choose a local engine and your voice stays on your Mac, or use a cloud provider with your own key; the gateway pattern means *any* app on your machine can share the STT pipeline.
 - The YouTuber who demonstrated a command-center pattern on top of OpenClaw and got me thinking about how thin this layer could actually be when Claude is the target model.
-- **[Clawless Computer](https://clawless.ai/)** — my own desktop app with full multi-provider AI support, the natural next step if you outgrow this lab's Claude-only scope. Coming soon.
 
 ---
 

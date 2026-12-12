@@ -16,16 +16,15 @@
     "check:readme": "node scripts/check-readme-fresh.mjs"
   },
   "keywords": [],
-  "author": "RBJ Global <info@clawddesk.ai>",
+  "author": "Junaid Siddiqi",
   "license": "MIT",
-  "homepage": "https://github.com/RBJGlobal/clawddesk#readme",
+  "homepage": "https://github.com/jaysidd/clawddesk#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/RBJGlobal/clawddesk.git"
+    "url": "git+https://github.com/jaysidd/clawddesk.git"
   },
   "bugs": {
-    "url": "https://github.com/RBJGlobal/clawddesk/issues",
-    "email": "info@clawddesk.ai"
+    "url": "https://github.com/jaysidd/clawddesk/issues"
   },
   "type": "module",
   "dependencies": {
