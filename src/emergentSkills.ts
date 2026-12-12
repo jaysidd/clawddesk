@@ -143,7 +143,7 @@ export function extractJson(text: string): any | null {
 }
 
 // Parse the distiller's raw reply into a SkillDraft, ANCHORING allowedTools to
-// the tools actually observed in the transcript (the ClawHub trap in miniature:
+// the tools actually observed in the transcript (the foreign-tool-vocabulary trap in miniature:
 // the draft must reference real SDK tool names, not model-invented ones). Any
 // tool the model lists that the agent didn't use is dropped.
 export function extractSkillDraft(raw: string, observedTools: string[]): SkillDraft | null {

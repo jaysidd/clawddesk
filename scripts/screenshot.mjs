@@ -82,7 +82,7 @@ for (const m of existing) {
   await fetch(`http://localhost:3333/api/memories/${m.id}`, { method: "DELETE" });
 }
 const seedMems = [
-  { content: "Name: Jay. Company: Clawless. Closes emails with '— J'.", category: "fact" },
+  { content: "Name: Jay. Company: Example Co. Closes emails with '— J'.", category: "fact" },
   { content: "Prefers short, direct replies — no preamble, no filler.", category: "preference" },
   {
     content: "Building ClawdDesk as an educational reference for the Agent SDK.",
@@ -186,7 +186,7 @@ await snap("12-new-agent-editor");
 await page.locator("#agent-cancel").click();
 
 // ---------------------------------------------------------------------------
-// New-surface captures (added with the 5 Clawless Computer ports + rebrand). Each opens
+// New-surface captures for the newer modals. Each opens
 // a modal, puts it in a representative state, snaps, and closes.
 // ---------------------------------------------------------------------------
 

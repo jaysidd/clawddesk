@@ -1573,7 +1573,7 @@ test.describe("ClawdDesk — new features smoke (no engine)", () => {
     expect(Array.isArray(data.starters)).toBe(true);
     const names = data.starters.map((s: any) => s.name);
     expect(names).toContain("commit-helper");
-    // Starters declare SDK tool names (not OpenClaw's fs_*/cmd_* vocabulary).
+    // Starters declare SDK tool names (not another engine's fs_*/cmd_* vocabulary).
     const commit = data.starters.find((s: any) => s.name === "commit-helper");
     expect(commit.allowedTools).toContain("Bash");
   });

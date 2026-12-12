@@ -48,7 +48,7 @@ Each feature maps to **one or two options** on the SDK's `query()` call. Reading
 | [MCP servers](#mcp-servers) | Per-agent stdio/http/sse MCP servers → `options.mcpServers`; tools light up |
 | [Browser automation](#browser-automation) | Per-agent Playwright browser behind an allow-list + private-IP `PreToolUse` gate |
 | [Agent personality](#agent-personality) | Per-agent voice (Soul Builder) layered over locked privacy/boundary guardrails |
-| [Skills](#skills) | Per-agent toggle of `.claude/skills/*`; **Skills Studio** builds/installs/scans skills; **emergent skills** distill a turn into a draft (no ClawHub, no cloud upload) |
+| [Skills](#skills) | Per-agent toggle of `.claude/skills/*`; **Skills Studio** builds/installs/scans skills; **emergent skills** distill a turn into a draft (no external registry, no cloud upload) |
 | [Telegram bridge](#telegram-bridge) | Long-poll listener routes DMs to the same agents; allowlist-gated |
 | [Markdown rendering](#markdown-rendering) | Not SDK — `marked` + `DOMPurify` + `highlight.js` on completed replies |
 | [Persistent memory (SQLite)](#persistent-memory-sqlite) | Injected into `systemPrompt` on every call |
@@ -212,7 +212,7 @@ On every `query()` call the server pulls memories relevant to the active agent a
 Preferences:
 - Prefers short, direct replies — no preamble, no filler.
 Facts:
-- Name: Jay. Company: Clawless. Closes emails with '— J'.
+- Name: Jay. Company: Example Co. Closes emails with '— J'.
 Context:
 - Building ClawdDesk as an educational reference for the Agent SDK.
 </persistent-memory>
@@ -368,7 +368,7 @@ The novel bit vs a plain cron is **OAuth-rotation handling**: when the SDK repor
 
 A task can be marked `requires_approval` (or its `cwd` matched against a production-marked allowlist). When the agent reaches a dangerous tool — `Bash`/`Write`/`Edit`/`WebFetch` by default, *all* tools in a production-marked folder — the SDK's `PreToolUse` hook **pauses the run** and posts a pending-approval card on the kanban with the tool name + JSON payload. The hook genuinely awaits an external Promise (no polling); you Approve or Reject, and the run resumes or aborts. A rejection reason flows back into the agent's context as a turn it can respond to.
 
-State persists in SQLite (`pending_approvals`); a boot-time sweep expires orphans from prior server processes. Routes: `GET /api/approvals`, `POST /api/approvals/:id/decide`. See [`docs/analysis/c16d-per-task-vs-per-tool.md`](docs/analysis/c16d-per-task-vs-per-tool.md) for why per-task approval is (partly) qualitatively different from per-tool.
+State persists in SQLite (`pending_approvals`); a boot-time sweep expires orphans from prior server processes. Routes: `GET /api/approvals`, `POST /api/approvals/:id/decide`. See the [approval gates guide](docs/guide/approval-gates.md) for why per-task approval differs from per-tool prompts.
 
 ---
 
@@ -394,7 +394,7 @@ This is the highest-risk surface in any agent app — a visited page is untruste
 
 ### Agent personality
 
-Give an agent a **voice** without touching its job. The 🎭 **Personality** panel sets a per-agent tone — five presets (Friendly / Professional / Concise / Encouraging / Direct) or a custom **Soul Builder** profile (communication style, who you are, standing notes, extra "core truths"). Ported from Clawless Computer's Soul Builder, but identity-preserving: the layer adds voice and context on top of each agent's own role, it never renames the agent. Composed at the same chokepoint as memory + pins — `augmentedSystemPrompt()` in [`src/contextPins.ts`](src/contextPins.ts) — as `base → <agent-personality> → <persistent-memory> → <pinned-context>`.
+Give an agent a **voice** without touching its job. The 🎭 **Personality** panel sets a per-agent tone — five presets (Friendly / Professional / Concise / Encouraging / Direct) or a custom **Soul Builder** profile (communication style, who you are, standing notes, extra "core truths"). Identity-preserving: the layer adds voice and context on top of each agent's own role, it never renames the agent. Composed at the same chokepoint as memory + pins — `augmentedSystemPrompt()` in [`src/contextPins.ts`](src/contextPins.ts) — as `base → <agent-personality> → <persistent-memory> → <pinned-context>`.
 
 The safety pattern is the point: a personality is **editable tone over locked guardrails**. Three sections (privacy, boundaries, continuity) always concatenate and **cannot be removed or overridden** — you can make an agent friendlier, you can't talk it out of refusing prompt injection or leaking its system prompt. Custom "core truths" are *additive*, never replacing the locked ones, and all custom text is sanitized (control / zero-width / BiDi / homoglyph-bracket stripping) before it reaches the prompt; an unknown preset key collapses to `none` server-side. Logic in [`src/personality.ts`](src/personality.ts); covered by 7 tests incl. a locked-section bypass regression. See the [user guide](docs/guide/personality.md). Routes: `GET/POST /api/personality/:agentId`.
 
@@ -404,7 +404,7 @@ The safety pattern is the point: a personality is **editable tone over locked gu
 
 Enable [Agent Skills](https://code.claude.com/docs/en/skills) per agent. [`src/skills.ts`](src/skills.ts) scans `{cwd}/.claude/skills/*/SKILL.md` and `~/.claude/skills/*` (parsing each frontmatter), and when an agent has ≥1 skill enabled, runs its `query()` with `settingSources: ['project','user']` + a `skills` name filter. The 🧩 **Skills** modal lists discovered skills with a per-agent toggle + Rescan. Routes: `GET /api/skills`, `POST /api/skills/toggle`.
 
-**Skills Studio** (the **＋ Add a skill** tab) creates skills without leaving the app — a **Skill Builder** form, a bundled **starter pack** (commit-helper, changelog-writer, code-explainer), or **paste a SKILL.md**. Everything installs a standard `SKILL.md` into `~/.claude/skills` ([`src/skillInstall.ts`](src/skillInstall.ts)); installed skills get a 🗑 delete. Pasted (external) content runs through a **static security scan** — a heuristic lint flagging curl-pipe-shell, `rm -rf`, reverse shells, credential reads — and a high-severity finding blocks install behind an "I reviewed this" gate the server enforces too. Deliberately **not ported from Clawless Computer**: the ClawHub registry (its OpenClaw tool vocabulary `fs_write_file`/`cmd_bash` doesn't exist in the SDK, so those skills would load broken) and VirusTotal (useless on instruction text + would upload your skill off-device, breaking the privacy promise). Every write/delete is path-confined to the skills root (resolve + prefix-check, same floor as the browser SSRF gate); folder names are `[a-z0-9-]` only. Routes: `POST /api/skills/{scan,install}`, `GET /api/skills/starter`, `DELETE /api/skills/:slug`. See the [user guide](docs/guide/skills.md).
+**Skills Studio** (the **＋ Add a skill** tab) creates skills without leaving the app — a **Skill Builder** form, a bundled **starter pack** (commit-helper, changelog-writer, code-explainer), or **paste a SKILL.md**. Everything installs a standard `SKILL.md` into `~/.claude/skills` ([`src/skillInstall.ts`](src/skillInstall.ts)); installed skills get a 🗑 delete. Pasted (external) content runs through a **static security scan** — a heuristic lint flagging curl-pipe-shell, `rm -rf`, reverse shells, credential reads — and a high-severity finding blocks install behind an "I reviewed this" gate the server enforces too. Deliberately **not included**: an external skill registry (its tool vocabulary `fs_write_file`/`cmd_bash` doesn't exist in the SDK, so those skills would load broken) and VirusTotal (useless on instruction text + would upload your skill off-device, breaking the privacy promise). Every write/delete is path-confined to the skills root (resolve + prefix-check, same floor as the browser SSRF gate); folder names are `[a-z0-9-]` only. Routes: `POST /api/skills/{scan,install}`, `GET /api/skills/starter`, `DELETE /api/skills/:slug`. See the [user guide](docs/guide/skills.md).
 
 **Emergent skills (B68)** turn work you've already done into reusable skills. After a turn that used ≥3 tools, a **free 💡 nudge** appears under the reply; clicking it distills that turn into a draft `SKILL.md` via a cheap Haiku call ([`src/emergentSkills.ts`](src/emergentSkills.ts)) that lands in a **💡 Proposed** review tab — never auto-installed. Two design choices the advisor sharpened at the architect gate: (1) `outputFormat: json_schema` **does not work on the OAuth/Max path** (verified by probe — returns prose), so distillation uses a fenced-JSON prompt + a **brace-matching extractor** (robust against prose, fences, and ``` inside the body); (2) a proposal is distilled from a transcript that may carry **untrusted content the agent browsed**, so accept is **paste-tier gated** (server returns 409 on a high-severity draft without acknowledgement), and `allowedTools` is **anchored to the tools actually observed** in the turn — the model can't invent a tool name. Routes: `POST /api/skills/propose`, `GET /api/skills/proposals`, `POST /api/skills/proposals/:id/accept`, `DELETE /api/skills/proposals/:id`.
 
@@ -732,7 +732,7 @@ stateDiagram-v2
   end note
 ```
 
-The 5-state enum is the wire shape across both ClawdDesk and Clawless Computer's task queue (B54). The `running` state from C03's in-memory version was dropped — it was a worker-side concern, not queue-side. `failed` is reachable only after `attempts ≥ max_attempts`; otherwise `fail()` loops back to `queued`.
+The 5-state enum is the wire shape of the task queue. The `running` state from C03's in-memory version was dropped — it was a worker-side concern, not queue-side. `failed` is reachable only after `attempts ≥ max_attempts`; otherwise `fail()` loops back to `queued`.
 
 ---
 

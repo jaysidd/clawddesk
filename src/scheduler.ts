@@ -1,6 +1,6 @@
 // Cron-style scheduler primitive. Standalone — no Express, no Agent SDK,
-// no host-specific imports. Designed to lift cleanly into Clawless Computer's stack
-// alongside taskQueue.ts and costGuard.ts.
+// no host-specific imports. Designed to be reusable in another host, like
+// taskQueue.ts and costGuard.ts.
 //
 // Shape:
 //   - Schedule rows live in SQLite (`schedules` table)
@@ -13,8 +13,6 @@
 //     pause(scheduleId, reason) for the host to call when it sees an auth
 //     error from the SDK.
 //   - 3-strike auto-pause for non-OAuth recurring failures is built in.
-//
-// See .notes/c16a-scheduler-design.md for the full design rationale.
 
 import type DatabaseConstructor from "better-sqlite3";
 import { randomUUID } from "node:crypto";
@@ -527,7 +525,7 @@ export class Scheduler {
     // Two-step transaction: increment, then read the post-increment value to
     // decide if the threshold tripped. Using `consecutive_failures + 1` in
     // the UPDATE (not a SELECT-then-UPDATE) eliminates the TOCTOU window the
-    // SELECT-based version had — useful for the Clawless Computer lift where multiple
+    // SELECT-based version had — useful where multiple
     // DB connections may race. The `enabled = 1` guard is on BOTH branches so
     // a stale fire that resolves after a manual pause cannot bump
     // consecutive_failures or auto-pause-clobber paused_reason='manual'.

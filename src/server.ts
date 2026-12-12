@@ -1269,7 +1269,7 @@ app.post("/api/plan/:agentId", (req, res) => {
 
 app.get("/api/tasks", (_req, res) => {
   // Kanban wants newest-first; the queue's natural priority-first order is
-  // for next-in-queue displays (B54). Pass orderBy through so the SQL sort
+  // for next-in-queue displays. Pass orderBy through so the SQL sort
   // is the only sort. (Perf audit P1.)
   const all = taskQueue.list({ orderBy: "createdAt DESC" });
   res.json(all.map(toApiTask));

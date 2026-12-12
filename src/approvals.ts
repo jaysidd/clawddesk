@@ -1,7 +1,5 @@
 // Per-task approval gates primitive. Standalone — no Express, no Agent SDK,
-// no host-specific imports. Designed to lift into Clawless Computer if and only if the
-// per-task vs per-tool analysis lands "portable" (see backlog C16d + the
-// `docs/analysis/c16d-per-task-vs-per-tool.md` deliverable).
+// no host-specific imports, so it can be reused in another host.
 //
 // Shape:
 //   - pending_approvals rows live in SQLite and persist across restarts
@@ -12,8 +10,6 @@
 //     resolve — the row is updated, the agent run is gone, the user re-runs
 //   - expireOrphaned() called at boot marks rows from previous WORKER_IDs
 //     as 'expired' so the kanban doesn't show ghosts
-//
-// See .notes/c16d-approval-gates-design.md for the full design rationale.
 
 import type DatabaseConstructor from "better-sqlite3";
 import { randomUUID } from "node:crypto";

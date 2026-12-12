@@ -1,8 +1,6 @@
 // Durable task queue with atomic checkout. Standalone primitive — no Express,
-// no Agent SDK, no host-specific imports. Designed to be lifted directly into
-// Clawless Computer's B54 Phase B. Schema and API locked rev. 2 across both projects.
-//
-// See .notes/c16b-task-queue-design.md for the full design rationale.
+// no Agent SDK, no host-specific imports. Designed to be reusable in another
+// host. The schema and API are stable.
 
 import type DatabaseConstructor from "better-sqlite3";
 import { randomUUID } from "node:crypto";
@@ -54,7 +52,7 @@ export type TaskFilter = {
   agentId?: string;
   limit?: number;
   // Default order is priority-first (DESC), then created_at ASC — the natural
-  // queue order, useful for B54's "next-in-queue" displays. Hosts that want
+  // queue order, useful for "next-in-queue" displays. Hosts that want
   // newest-first for a kanban can pass `orderBy: 'createdAt DESC'`.
   orderBy?: "priority" | "createdAt DESC" | "createdAt ASC";
 };

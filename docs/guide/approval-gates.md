@@ -29,7 +29,7 @@ The pending-approval rows live in the SQLite `pending_approvals` table, so the b
 
 The production-folder list lives in Settings under Approvals. Any task whose `cwd` is on that allowlist is gated on all tools, regardless of whether you checked the per-task box.
 
-**Why per-task gates differ from per-tool prompts.** A plain per-tool prompt only knows the tool name and arguments. A per-task gate knows the surrounding context, and that buys two things a per-tool prompt cannot express. First, **conditional gating by context**: a task in a production folder auto-escalates every tool to "ask," while the same tools in a sandbox folder run freely. Second, **rejection as a context turn**: your "no, do it differently" reason flows back into the agent loop so it can adapt, rather than just terminating the call. (Some of the per-task promise is thinner in practice; the full honest accounting is in `docs/analysis/c16d-per-task-vs-per-tool.md`.)
+**Why per-task gates differ from per-tool prompts.** A plain per-tool prompt only knows the tool name and arguments. A per-task gate knows the surrounding context, and that buys two things a per-tool prompt cannot express. First, **conditional gating by context**: a task in a production folder auto-escalates every tool to "ask," while the same tools in a sandbox folder run freely. Second, **rejection as a context turn**: your "no, do it differently" reason flows back into the agent loop so it can adapt, rather than just terminating the call.
 
 ## Common questions
 

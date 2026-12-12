@@ -3,11 +3,11 @@
 // operator CREATE skills from the UI: author one in the Skill Builder, install
 // one from the bundled starter pack, or paste an external SKILL.md.
 //
-// Deliberate scope (see .notes/clawless-port-analysis.md §3b): we do NOT port
-// Clawless Computer's ClawHub registry — its skills use OpenClaw's tool vocabulary
-// (`fs_write_file`/`cmd_bash`/`browser_open`) that doesn't exist in the Claude
-// Agent SDK, so a fetch-and-install would produce broken skills. What ports
-// cleanly is the *install-review UX* and a *static security scan*. There is NO
+// Deliberate scope: we do NOT install skills from an external registry whose
+// skills use a different tool vocabulary (`fs_write_file`/`cmd_bash`/`browser_open`)
+// that doesn't exist in the Claude Agent SDK, so a fetch-and-install would
+// produce broken skills. What works here is the *install-review UX* and a
+// *static security scan*. There is NO
 // VirusTotal layer: it's useless on instruction text (AV engines match malware
 // binaries, not harmful instructions) and uploading a SKILL.md off-device would
 // violate the LOCKED_PRIVACY guarantee personality.ts enshrines.
